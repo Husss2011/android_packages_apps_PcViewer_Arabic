@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <!-- Only to download the language files of "Select text", after the person agrees (TextSelection). -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:label="@string/app_name"
@@ -47,6 +49,14 @@
                 <data android:mimeType="audio/*" />
                 <data android:mimeType="video/*" />
                 <data android:mimeType="application/ogg" />
+            </intent-filter>
+            <!-- "Select text" straight away, for the screenshot's "Copy text" button (TextSelection). Nothing is
+                 downloaded without the person's yes. -->
+            <intent-filter>
+                <action android:name="org.lineageos.pcviewer.action.SELECT_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="image/*" />
             </intent-filter>
             <!-- Only images are edited here (rotate and save); text goes to the text editor. -->
             <intent-filter>

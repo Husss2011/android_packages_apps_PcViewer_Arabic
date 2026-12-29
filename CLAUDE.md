@@ -10,3 +10,6 @@
   sentences, no em dash, no design explanations (`tests/test_strings.py` checks parity and dashes).
 - Googlebook's app is a layout reference only: never copy, translate or adapt its code or assets.
 - README in English, ending with the Credits section. Commits: no AI attribution lines.
+- Select text (OCR): `jni/ocr_jni.cpp` + `external/tesseract` and `external/leptonica` (NDK static libs, inside the APK).
+  Check the JNI with clang -fsyntax-only against the NDK sysroot (`out/soong/ndk/sysroot`) and the two repos' headers.
+  Language files are only downloaded after the person agrees; keep it that way.

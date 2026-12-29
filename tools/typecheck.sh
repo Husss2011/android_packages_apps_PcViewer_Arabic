@@ -25,9 +25,10 @@ for a in $(cd "$M" && ls -d compose/*/* lifecycle/* activity/* savedstate/* navi
 done
 
 # R with the string ids the code uses.
-python3 - "$HERE/res/values/strings.xml" "$WORK/gen/R.kt" <<'PY'
+python3 - "$HERE/res/values" "$WORK/gen/R.kt" <<'PY'
 import sys, xml.etree.ElementTree as ET
-names = [e.get("name") for e in ET.parse(sys.argv[1]).getroot() if e.tag == "string"]
+from pathlib import Path
+names = [e.get("name") for f in sorted(Path(sys.argv[1]).glob("strings*.xml")) for e in ET.parse(f).getroot() if e.tag == "string"]
 ids = "\n".join(f"        const val {n} = {i + 1}" for i, n in enumerate(names))
 open(sys.argv[2], "w").write(f"package org.lineageos.pcviewer\n\nobject R {{\n    object string {{\n{ids}\n    }}\n}}\n")
 PY

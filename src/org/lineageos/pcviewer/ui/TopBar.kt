@@ -15,15 +15,17 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Draw
-import androidx.compose.material.icons.outlined.SaveAs
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.SaveAs
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -116,10 +118,13 @@ private fun EditingActions(vm: ViewerViewModel, hold: MutableState<Boolean>) {
 private fun ViewingActions(vm: ViewerViewModel, actions: ScreenActions, typing: MutableState<Boolean>, hold: MutableState<Boolean>) {
     val content = vm.content
     val search = vm.pdfSearch
+    if (vm.textSelection.isOn) return TextSelectionActions(vm.textSelection)
     if (content is ViewerContent.Pdf && search != null) SearchField(vm, typing)
     if (content is ViewerContent.Pdf && search == null) BarIcon(Icons.Outlined.Search, R.string.find_in_pdf, vm::openSearch)
     if (content is ViewerContent.Pdf) PdfMarkupActions(vm)
-    if ((content as? ViewerContent.Image)?.picture is Picture.Still) BarIcon(Icons.Outlined.Tune, R.string.edit, vm::startEdit)
+    val isStill = (content as? ViewerContent.Image)?.picture is Picture.Still
+    if (isStill && vm.textSelection.isAvailable) BarIcon(Icons.Outlined.TextFields, R.string.ocr_select_text, vm::startTextSelection)
+    if (isStill) BarIcon(Icons.Outlined.Tune, R.string.edit, vm::startEdit)
     if (content.item?.kind == FileKind.TEXT) BarIcon(Icons.Outlined.Edit, R.string.edit_file, actions.edit)
     if (content.item != null) BarIcon(Icons.Outlined.Share, R.string.share, actions.share)
     MoreMenu(vm, actions, hold)
@@ -176,6 +181,9 @@ private fun MoreMenu(vm: ViewerViewModel, actions: ScreenActions, hold: MutableS
         MenuEntry(R.string.print, Icons.Outlined.Print, printable, vm::print),
         MenuEntry(R.string.file_info, Icons.Outlined.Info, hasFile, vm::showDetails),
         MenuEntry(R.string.trash, Icons.Outlined.Delete, hasFile, vm::trash),
+    ) + listOfNotNull(
+        MenuEntry(R.string.ocr_remove_files, Icons.Outlined.DeleteSweep, true, vm.textSelection::removeLanguageFiles)
+            .takeIf { vm.textSelection.hasLanguageFiles },
     )
     Box {
         BarIcon(Icons.Filled.MoreVert, R.string.more_options) { hold.value = true }

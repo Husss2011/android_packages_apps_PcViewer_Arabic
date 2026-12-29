@@ -126,6 +126,12 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
 
     private var cropMode: CropMode? = null
 
+    /** "Select text" on the shown still picture (offline text recognition). */
+    val textSelection = TextSelection(app, viewModelScope, ::message)
+
+    /** The intent asked for "Select text" (TextSelection.ACTION_SELECT_TEXT): it starts once the picture is shown. */
+    private var isTextRequested = false
+
     val item: ViewerItem? get() = content.item
     val isEditing: Boolean get() = edit != null
 
@@ -160,7 +166,9 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
         ViewerCommand.TRASH to ::trash,
         ViewerCommand.CLOSE to ::closeOverlay,
         ViewerCommand.UNDO to { pdf.undo() },
-        ViewerCommand.COPY to { pdf.copySelection() },
+        ViewerCommand.SELECT_TEXT to ::startTextSelection,
+        ViewerCommand.COPY to ::copySelection,
+        ViewerCommand.SELECT_ALL to textSelection::selectAll,
     )
 
     fun run(command: ViewerCommand) = commands.getValue(command)()
@@ -269,6 +277,7 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
     fun startEdit() {
         val shown = content as? ViewerContent.Image ?: return
         if (shown.picture !is Picture.Still) return
+        textSelection.close()
         edit = ImageEdit()
         cropAspect = CropAspect.FREE
         cropMode?.request?.ratio ?: return
@@ -453,12 +462,35 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         release(content)
+        textSelection.release()
+    }
+
+    // Select text
+
+    fun startTextSelection() {
+        val shown = content as? ViewerContent.Image ?: return
+        val still = shown.picture as? Picture.Still ?: return
+        if (isEditing) return
+        textSelection.start(shown.item.uri, still.bitmap, shown.original)
+    }
+
+    /** Shows [next] and starts "Select text" on it once it is loaded. */
+    fun showForTextSelection(next: Gallery<Uri>) {
+        isTextRequested = true
+        show(next)
     }
 
     // Internals
 
+    /** Ctrl+C: the words picked in "Select text" while it is on, else the PDF's selected text. */
+    private fun copySelection() {
+        if (textSelection.isOn) return textSelection.copySelection()
+        pdf.copySelection()
+    }
+
     private fun closeOverlay() {
         edit?.let { return cancelEdit() }
+        if (textSelection.isOn) return textSelection.close()
         if (pdf.escape()) return
         closeSearch()
     }
@@ -493,6 +525,7 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
         searchJob?.cancel()
         release(content)
         content = ViewerContent.Loading
+        textSelection.close()
         image = null
         edit = null
         pdf.reset(null)
@@ -509,6 +542,10 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
             }
             // A crop request opens straight in the editor, on its one image.
             if (cropMode != null) return@launch startEdit()
+            if (isTextRequested) {
+                isTextRequested = false
+                startTextSelection()
+            }
             (loaded.item ?: return@launch).takeIf { gallery?.size == 1 }?.let(::findNeighbours)
         }
     }

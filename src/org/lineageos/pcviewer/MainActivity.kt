@@ -41,7 +41,7 @@ open class MainActivity : ComponentActivity() {
     }
 
     /**
-     * VIEW, QUICK_VIEW and EDIT all carry the file in the data; the file manager's quick view adds the
+     * VIEW, QUICK_VIEW, EDIT and SELECT_TEXT all carry the file in the data; the file manager's quick view adds the
      * folder's other files as clip items and the shown one's position as EXTRA_INDEX.
      */
     private fun show(intent: Intent?) {
@@ -52,7 +52,9 @@ open class MainActivity : ComponentActivity() {
         val index = intent.getIntExtra(Intent.EXTRA_INDEX, -1).takeIf { it >= 0 }
         val data: Uri? = intent.data
         if (data == null && siblings.isEmpty()) return
-        vm.show(Gallery.of(data, siblings, index))
+        val gallery = Gallery.of(data, siblings, index)
+        if (intent.action == TextSelection.ACTION_SELECT_TEXT) return vm.showForTextSelection(gallery)
+        vm.show(gallery)
     }
 
     /** The image to crop is the data; the crop goes to EXTRA_OUTPUT, else over the image itself. */

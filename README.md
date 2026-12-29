@@ -77,6 +77,18 @@ package `org.lineageos.pcviewer`.
   files that are not on shared storage can only be deleted, after a question. **Print** (Ctrl+P): images
   through androidx `PrintHelper`, PDFs as they are, text paginated in a monospace font.
 - **File info**: name, type, size, date modified, and dimensions, page count or duration.
+- **Select text** (Ctrl+T, or the text button over a still image): offline text recognition with Tesseract (LSTM engine,
+  `jni/ocr_jni.cpp`, linked statically with `external/tesseract` and `external/leptonica`). The words found are drawn
+  over the picture; drag across them to select in reading order, click a word to select it, right-click for Copy,
+  Copy all text and Select all; Ctrl+C copies, Ctrl+A selects all, Escape leaves. Zoom and rotation keep working
+  (`core/.../OcrText.kt`: `ImageMapping`). Small pictures (screenshots) are read at twice their size, very large
+  ones shrunk (`OcrScale`). Nothing happens until the person asks: the first time, a question offers the English and
+  Portuguese language files of [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) (about 6 MB, pinned
+  to a commit and checked by size and SHA-256, `OcrLanguages`), kept per user in the app's no-backup folder and
+  removed with "Remove language files" in the menu. That download is the only use of the `INTERNET` permission.
+  `org.lineageos.pcviewer.action.SELECT_TEXT` with an image URI opens it straight in Select text (for the
+  screenshot's "Copy text" action). Without the native library in the build (`OcrNative.isAvailable`) the action is
+  not shown.
 - Texts in English (`res/values`) and Brazilian Portuguese (`res/values-pt`).
 
 Googlebook's Viewer was used only as a layout reference (welcome screen, top bar actions, round previous/next
@@ -97,6 +109,9 @@ tools/typecheck.sh                      # compiles core + PcTextEditorCore + Com
 ## Build integration
 
 - `device.mk`: `PRODUCT_PACKAGES += PcViewer PcTextEditor` (the viewer links `PcTextEditorCore`)
+- Select text needs `external/tesseract` and `external/leptonica` (our forks, branch `lineage-24.0`, each with an
+  `Android.bp`) in the manifest: `libpcviewer_ocr_jni` links `libtesseract` and `libleptonica` (NDK variant,
+  `c++_static`) and goes inside the APK (`use_embedded_native_libs`), so a patch only replaces `PcViewer.apk`.
 - local manifest: `<project path="packages/apps/PcViewer" name="android_packages_apps_PcViewer" remote="pc" revision="lineage-24.0" />`
 - framework overlay: `config_preferredSystemImageEditor` =
   `org.lineageos.pcviewer/org.lineageos.pcviewer.MainActivity`. The share sheet (IntentResolver's
@@ -122,6 +137,9 @@ tools/typecheck.sh                      # compiles core + PcTextEditorCore + Com
   annotations, so ink, underline or shape annotations made by other apps are not shown. Selection works within
   one page. Form edits are not undone by Undo (edit the field again). Markup annotations carry no print flag, so
   some printers or viewers may leave them out when printing; signatures are page content and always print.
+- Select text: English and Portuguese only; still images only (not animations, PDFs or videos); handwriting and
+  stylized fonts are read poorly. The code of this feature was written without compiling it (the build machine was
+  reserved): the first build checks it.
 
 ## Screenshots
 
@@ -144,5 +162,10 @@ This app is part of LineageOS for PCs and builds on:
 - [The Android Open Source Project](https://source.android.com): the framework (PdfRenderer, ImageDecoder,
   MediaPlayer, MediaStore, DocumentsUI's quick view contract), the Kotlin compiler and the Jetpack Compose and
   AndroidX prebuilts (including ExifInterface and Print).
+- [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) (Apache-2.0): the text recognition engine.
+- [Leptonica](http://www.leptonica.org) ([GitHub](https://github.com/DanBloomberg/leptonica), BSD-2-Clause): the
+  image library Tesseract uses.
+- [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) (Apache-2.0): the English and Portuguese language
+  files, downloaded by the app when the person agrees.
 
 Thanks to everyone behind these projects. Files taken from them keep their original licenses and copyright notices.
