@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -66,6 +65,10 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import org.lineageos.pcui.scroll.desktopHorizontalScroll
+import org.lineageos.pcui.scroll.mouseDragScroll
+import org.lineageos.pcui.scroll.rememberScrollbarAdapter
+import org.lineageos.pcui.scroll.scrollbar
 import org.lineageos.pcviewer.PdfDocument
 import org.lineageos.pcviewer.PdfEditor
 import org.lineageos.pcviewer.PdfMarkup
@@ -124,10 +127,11 @@ fun PdfPane(document: PdfDocument, zoom: Float, search: PdfSearch?, editor: PdfE
         val fitWidth = minOf(maxWidth - PAGE_SPACING * 4, MAX_PAGE_WIDTH)
         val pageWidth = fitWidth * zoom
         val listWidth = maxOf(maxWidth, pageWidth + PAGE_SPACING * 4)
-        Box(Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
+        // A mouse drag on a page selects text or marks it up; between the pages it scrolls.
+        Box(Modifier.fillMaxSize().scrollbar(rememberScrollbarAdapter(list)).desktopHorizontalScroll(rememberScrollState())) {
             LazyColumn(
                 state = list,
-                modifier = Modifier.width(listWidth).fillMaxHeight(),
+                modifier = Modifier.width(listWidth).fillMaxHeight().mouseDragScroll(list),
                 contentPadding = PaddingValues(top = TOP_INSET, bottom = BOTTOM_INSET),
                 verticalArrangement = Arrangement.spacedBy(PAGE_SPACING),
                 horizontalAlignment = Alignment.CenterHorizontally,

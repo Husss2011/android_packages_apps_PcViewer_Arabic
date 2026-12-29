@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.RotateLeft
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
@@ -59,6 +58,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.min
+import org.lineageos.pcui.scroll.desktopVerticalScroll
 import org.lineageos.pcviewer.R
 import org.lineageos.pcviewer.ViewerViewModel
 import org.lineageos.pcviewer.core.Affine
@@ -199,7 +199,7 @@ private fun EditTools(edit: ImageEdit, vm: ViewerViewModel) {
         shadowElevation = 4.dp,
     ) {
         Column(
-            Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(24.dp),
+            Modifier.fillMaxHeight().desktopVerticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Section(R.string.crop, Icons.Outlined.Crop)

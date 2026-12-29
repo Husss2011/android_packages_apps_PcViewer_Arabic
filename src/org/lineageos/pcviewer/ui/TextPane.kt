@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -18,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.lineageos.pcui.scroll.rememberScrollbarAdapter
+import org.lineageos.pcui.scroll.scrollbar
 
 /** Read-only text on a page card over the canvas, one row per line so long files scroll smoothly; the text can be selected and copied. */
 @Composable
@@ -30,8 +33,10 @@ fun TextPane(lines: List<String>, modifier: Modifier = Modifier) {
             contentColor = MaterialTheme.colorScheme.onSurface,
             shadowElevation = 4.dp,
         ) {
+            // Scrollbar only: a mouse drag selects the text.
+            val listState = rememberLazyListState()
             SelectionContainer {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 32.dp, vertical = 28.dp)) {
+                LazyColumn(Modifier.fillMaxSize().scrollbar(rememberScrollbarAdapter(listState)), state = listState, contentPadding = PaddingValues(horizontal = 32.dp, vertical = 28.dp)) {
                     itemsIndexed(lines) { _, line ->
                         Text(
                             line,
