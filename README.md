@@ -41,6 +41,28 @@ package `org.lineageos.pcviewer`.
   window width (bar, Ctrl+wheel), page indicator. **Password** entry for protected files (`LoadParams`).
   **Find in PDF** (Ctrl+F) across all pages (`Page.searchText`), with highlights, "3 / 12" and previous/next.
   **Links**: web links open in the browser, page links scroll to the page (`getLinkContents`, `getGotoLinks`).
+- **Fill, mark up and sign PDFs**, all through the platform's own PdfRenderer editing APIs (framework-pdf in the
+  MediaProvider module, backed by `external/pdfium`; no third-party PDF engine). `PdfDocument` wraps the calls,
+  `PdfEditor` holds the state, `PdfMarkup` turns marks into platform objects, `core/.../PdfMarks.kt` has the
+  geometry and the undo history.
+  - **Forms** (AcroForm): fields are tinted; a click on a check box, radio button or push button clicks it, a
+    text field opens a box to type in (multi-line and length limits respected), a combo or list box offers its
+    options (several for multiple choice lists, a typed answer for editable combos), a signature field asks for
+    a signature and fits it in the field (`getFormWidgetInfos`, `applyEdit` with `FormEditRecord`). Pages are
+    drawn with `RenderParams` that include form content and markup.
+  - **Text selection**: a mouse drag selects text on a page (`selectContent`); Ctrl+C or Copy puts it on the
+    clipboard, and the bar over the selection can also highlight or underline it. A finger still scrolls.
+  - **Mark up and sign** (pen button in the top bar) opens the tools at the bottom: Select, Highlight (drag over
+    text, a `HighlightAnnotation`), Underline and Draw (vector paths in a `StampAnnotation`, four pen colours),
+    Note (a `FreeTextAnnotation`), Sign and Erase. Undo (Ctrl+Z) takes back marks and erasures.
+  - **Signatures** are drawn with the mouse, a pen or a finger, or typed and set in a handwriting style font, in
+    black or blue. A click places the signature at a default size, a drag sets its width; a faint preview follows
+    the pointer. The signature goes into the page content as an image (`PdfPageImageObject`), so every viewer and
+    printer shows it; it stays erasable until the file is saved.
+  - **Save** (Ctrl+S, or the Save button that appears once there are changes) writes the PDF
+    (`PdfRenderer.write`) through a copy in the cache over the file and reopens it at the same page; when the
+    file can't be written (a read-only grant) it asks where to save a copy. **Save as** (More options) always
+    asks. Leaving the file with unsaved changes asks first; printing prints the unsaved changes too.
 - **Text**: read-only, monospace, selectable, decoded with the editor's detection; "Edit file" hands it to a
   text editor with `ACTION_EDIT`.
 - **Audio and video** with `MediaPlayer` and our own controls: play/pause (Space), seek bar with times, back
@@ -94,7 +116,12 @@ tools/typecheck.sh                      # compiles core + PcTextEditorCore + Com
 - Edits of images over 32 megapixels are saved at the subsampled size. Animations are not edited (a save
   would keep one frame).
 - SVG: clipping, masks, filters, patterns, embedded images and CSS style sheets are not drawn.
-- PDF: no text selection, forms or annotations.
+- PDF: no digital signature with a certificate yet (pdfium can read signatures but not create them; it needs
+  our own incremental save with a `/ByteRange` and a CMS signature made with a key from `KeyChain`). XFA forms
+  are not filled (only AcroForm). The platform draws only highlight, stamp, free text and text (sticky note)
+  annotations, so ink, underline or shape annotations made by other apps are not shown. Selection works within
+  one page. Form edits are not undone by Undo (edit the field again). Markup annotations carry no print flag, so
+  some printers or viewers may leave them out when printing; signatures are page content and always print.
 
 ## Screenshots
 

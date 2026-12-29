@@ -120,6 +120,7 @@ fun ViewerScreen(vm: ViewerViewModel) {
                     val chord = event.toChord() ?: return@onPreviewKeyEvent false
                     if (typing.value && isPlainKey(chord)) return@onPreviewKeyEvent false
                     val command = ViewerShortcuts.commandFor(chord) ?: return@onPreviewKeyEvent false
+                    if (typing.value && command in ViewerShortcuts.TEXT_FIELD_COMMANDS) return@onPreviewKeyEvent false
                     vm.run(command)
                     true
                 }
@@ -140,15 +141,20 @@ fun ViewerScreen(vm: ViewerViewModel) {
             FloatingBar(chrome && hasZoom(vm.content) && !vm.isEditing, Modifier.align(Alignment.BottomCenter), top = false) {
                 ZoomBar(vm, Modifier.padding(bottom = 20.dp))
             }
+            if (vm.content is ViewerContent.Pdf) PdfBars(vm.pdf, Modifier.align(Alignment.BottomCenter).padding(bottom = BOTTOM_INSET))
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = BOTTOM_INSET))
         }
     }
     ViewerDialogs(vm)
+    PdfDialogs(vm.pdf)
 }
 
-/** Images, PDFs and videos own the window: their bars fade out. Everything else keeps the bars. */
+/**
+ * Images, PDFs and videos own the window: their bars fade out. Everything else keeps the bars, and so does a
+ * PDF being marked up or with changes to save.
+ */
 private fun ViewerViewModel.isImmersive(): Boolean {
-    if (isEditing) return false
+    if (isEditing || pdf.isMarkupOpen || pdf.isDirty) return false
     val shown = content
     return shown is ViewerContent.Image || shown is ViewerContent.Pdf || (shown is ViewerContent.Media && shown.isVideo)
 }
@@ -246,6 +252,8 @@ private fun ContentArea(vm: ViewerViewModel, actions: ScreenActions) {
             content.document,
             vm.pdfZoom,
             vm.pdfSearch,
+            vm.pdf,
+            vm.pdfPage,
             PdfActions(
                 onZoomBy = vm::zoomPdfBy,
                 onPage = { vm.pdfPage = it },

@@ -15,6 +15,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.SaveAs
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -28,6 +30,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -115,6 +118,7 @@ private fun ViewingActions(vm: ViewerViewModel, actions: ScreenActions, typing: 
     val search = vm.pdfSearch
     if (content is ViewerContent.Pdf && search != null) SearchField(vm, typing)
     if (content is ViewerContent.Pdf && search == null) BarIcon(Icons.Outlined.Search, R.string.find_in_pdf, vm::openSearch)
+    if (content is ViewerContent.Pdf) PdfMarkupActions(vm)
     if ((content as? ViewerContent.Image)?.picture is Picture.Still) BarIcon(Icons.Outlined.Tune, R.string.edit, vm::startEdit)
     if (content.item?.kind == FileKind.TEXT) BarIcon(Icons.Outlined.Edit, R.string.edit_file, actions.edit)
     if (content.item != null) BarIcon(Icons.Outlined.Share, R.string.share, actions.share)
@@ -164,8 +168,10 @@ private fun SearchField(vm: ViewerViewModel, typing: MutableState<Boolean>) {
 private fun MoreMenu(vm: ViewerViewModel, actions: ScreenActions, hold: MutableState<Boolean>) {
     val hasFile = vm.item != null
     val printable = vm.content is ViewerContent.Image || vm.content is ViewerContent.Pdf || vm.content is ViewerContent.Text
+    val isPdf = vm.content is ViewerContent.Pdf
     val entries = listOf(
         MenuEntry(R.string.open_other, Icons.Outlined.FolderOpen, true, actions.open),
+        MenuEntry(R.string.save_as, Icons.Outlined.SaveAs, isPdf, vm::saveEditAs),
         MenuEntry(R.string.rename, Icons.Outlined.DriveFileRenameOutline, hasFile, vm::requestRename),
         MenuEntry(R.string.print, Icons.Outlined.Print, printable, vm::print),
         MenuEntry(R.string.file_info, Icons.Outlined.Info, hasFile, vm::showDetails),
@@ -187,6 +193,15 @@ private fun MoreMenu(vm: ViewerViewModel, actions: ScreenActions, hold: MutableS
             }
         }
     }
+}
+
+/** Mark up and sign (opens the tools at the bottom), and Save once the PDF has changes. */
+@Composable
+private fun PdfMarkupActions(vm: ViewerViewModel) {
+    IconToggleButton(checked = vm.pdf.isMarkupOpen, onCheckedChange = { vm.pdf.toggleMarkup() }) {
+        Icon(Icons.Outlined.Draw, contentDescription = stringResource(R.string.pdf_markup))
+    }
+    if (vm.pdf.isDirty) Button(onClick = vm::saveEdit, modifier = Modifier.padding(horizontal = 4.dp)) { Text(stringResource(R.string.save)) }
 }
 
 private data class MenuEntry(val label: Int, val icon: ImageVector, val enabled: Boolean, val onClick: () -> Unit)

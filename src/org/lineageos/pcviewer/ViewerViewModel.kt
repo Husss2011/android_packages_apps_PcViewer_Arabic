@@ -84,6 +84,7 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
     private var loadJob: Job? = null
     private var searchJob: Job? = null
     private var pdfCopy: File? = null
+    private var printCopy: File? = null
     private var pendingConsent: (() -> Unit)? = null
 
     var gallery by mutableStateOf<Gallery<Uri>?>(null)
@@ -107,6 +108,9 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     val messages = Channel<Int>(Channel.BUFFERED)
+
+    /** Form filling, markup and signatures of the PDF on screen. */
+    val pdf = PdfEditor(app, viewModelScope) { text -> message(text) }
     val openRequests = Channel<Unit>(Channel.CONFLATED)
     val saveAsRequests = Channel<SaveAsRequest>(Channel.BUFFERED)
     val consentRequests = Channel<IntentSender>(Channel.BUFFERED)
@@ -124,6 +128,9 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
 
     val item: ViewerItem? get() = content.item
     val isEditing: Boolean get() = edit != null
+
+    /** Unsaved changes of the image editor or of the PDF. */
+    private val hasUnsavedChanges: Boolean get() = edit?.isIdentity == false || pdf.isDirty
 
     private val loaders: Map<FileKind, (ViewerItem) -> ViewerContent> = mapOf(
         FileKind.IMAGE to ::loadPicture,
@@ -152,6 +159,8 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
         ViewerCommand.RENAME to ::requestRename,
         ViewerCommand.TRASH to ::trash,
         ViewerCommand.CLOSE to ::closeOverlay,
+        ViewerCommand.UNDO to { pdf.undo() },
+        ViewerCommand.COPY to { pdf.copySelection() },
     )
 
     fun run(command: ViewerCommand) = commands.getValue(command)()
@@ -295,6 +304,7 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Overwrites the file when its format can be written back, otherwise asks where to save a copy. */
     fun saveEdit() {
+        (content as? ViewerContent.Pdf)?.let { return savePdf(it) }
         val shown = content as? ViewerContent.Image ?: return
         edit ?: return
         cropMode?.let { crop ->
@@ -307,6 +317,10 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveEditAs() {
         cropMode?.let { return saveEdit() }
+        (content as? ViewerContent.Pdf)?.let { shown ->
+            saveAsRequests.trySend(SaveAsRequest(pdfCopyName(shown.item.name), PDF_MIME))
+            return
+        }
         val shown = content as? ViewerContent.Image ?: return
         edit ?: return
         val output = ImageOutputs.forMime(shown.item.mime.takeIf { shown.item.kind == FileKind.IMAGE })
@@ -314,6 +328,10 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onSaveAsPicked(target: Uri?) {
+        (content as? ViewerContent.Pdf)?.let { shown ->
+            target?.let { writePdf(shown, it) }
+            return
+        }
         val shown = content as? ViewerContent.Image ?: return
         target?.let { writeEdited(shown, it) }
     }
@@ -323,6 +341,7 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
         dialog = null
         if (!discard) return
         edit = null
+        pdf.markClean()
         pending.then()
     }
 
@@ -333,6 +352,7 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
         content = ViewerContent.Loading
         viewModelScope.launch {
             content = withContext(Dispatchers.IO) { loadPdf(locked.item, password) }
+            pdf.reset((content as? ViewerContent.Pdf)?.document)
         }
     }
 
@@ -420,6 +440,7 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
     fun print() {
         val shown = content
         val name = shown.item?.name ?: return
+        (shown as? ViewerContent.Pdf)?.takeIf { pdf.isDirty }?.let { return printChangedPdf(it, name) }
         viewModelScope.launch {
             val job = withContext(Dispatchers.IO) { runCatching { printJobOf(shown, name) }.getOrNull() }
             job?.let { printJobs.trySend(it) } ?: message(R.string.print_failed)
@@ -438,14 +459,14 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun closeOverlay() {
         edit?.let { return cancelEdit() }
+        if (pdf.escape()) return
         closeSearch()
     }
 
     /** Leaving the editor with changes asks first; [then] runs once the edits are dropped. */
     private fun guardEdits(then: () -> Unit) {
-        val pending = edit
         val name = item?.name.orEmpty()
-        if (pending != null && !pending.isIdentity) {
+        if (hasUnsavedChanges) {
             dialog = ViewerDialog.DiscardEdits(name, then)
             return
         }
@@ -466,20 +487,23 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
         load(next.current)
     }
 
-    private fun load(uri: Uri) {
+    /** [keepPlace] keeps the PDF's page and zoom, for a file reopened after it was saved. */
+    private fun load(uri: Uri, keepPlace: Boolean = false) {
         loadJob?.cancel()
         searchJob?.cancel()
         release(content)
         content = ViewerContent.Loading
         image = null
         edit = null
+        pdf.reset(null)
         pdfSearch = null
-        pdfZoom = 1f
-        pdfPage = 0
+        pdfZoom = pdfZoom.takeIf { keepPlace } ?: 1f
+        pdfPage = pdfPage.takeIf { keepPlace } ?: 0
         folderAccess = null
         loadJob = viewModelScope.launch {
             val loaded = withContext(Dispatchers.IO) { runCatching { read(uri) }.getOrElse { failure(uri, it) } }
             content = loaded
+            pdf.reset((loaded as? ViewerContent.Pdf)?.document)
             image = (loaded as? ViewerContent.Image)?.let {
                 ImageTransform.initial(Size2(it.original.width.toFloat(), it.original.height.toFloat()), viewport)
             }
@@ -636,6 +660,8 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun release(old: ViewerContent) {
         (old as? ViewerContent.Pdf)?.document?.close()
+        printCopy?.delete()
+        printCopy = null
         (old as? ViewerContent.Media)?.playback?.release()
         ((old as? ViewerContent.Image)?.picture as? Picture.Moving)?.drawable?.stop()
         pdfCopy?.delete()
@@ -646,10 +672,55 @@ class ViewerViewModel(app: Application) : AndroidViewModel(app) {
         messages.trySend(text)
     }
 
+    /** Save writes the filled or marked up PDF over the file; when that is not allowed, Save as asks where. */
+    private fun savePdf(shown: ViewerContent.Pdf) {
+        if (!pdf.isDirty) return
+        writePdf(shown, shown.item.uri)
+    }
+
+    /**
+     * Writes the open PDF with its changes to [target] through a copy in the cache. Over the shown file the
+     * document is opened again at the same page; a copy saved elsewhere is opened in its place.
+     */
+    private fun writePdf(shown: ViewerContent.Pdf, target: Uri) {
+        val isOverwrite = target == shown.item.uri
+        viewModelScope.launch {
+            val temp = withContext(Dispatchers.IO) { File.createTempFile("filled", ".pdf", cacheDir) }
+            val saved = runCatching { shown.document.save(temp, closeAfter = isOverwrite) { files.writeFrom(it, target) } }
+            withContext(Dispatchers.IO) { temp.delete() }
+            if (saved.isFailure) return@launch onPdfSaveFailed(isOverwrite)
+            pdf.markClean()
+            message(R.string.saved)
+            if (isOverwrite) return@launch load(target, keepPlace = true)
+            show(Gallery.of(target, emptyList(), null))
+        }
+    }
+
+    private fun onPdfSaveFailed(wasOverwrite: Boolean) {
+        if (!wasOverwrite) return message(R.string.save_failed)
+        message(R.string.pdf_save_here_failed)
+        saveEditAs()
+    }
+
+    /** Unsaved changes are printed too: the PDF is written to a copy in the cache and that copy is printed. */
+    private fun printChangedPdf(shown: ViewerContent.Pdf, name: String) {
+        viewModelScope.launch {
+            val copy = withContext(Dispatchers.IO) { File.createTempFile("print", ".pdf", cacheDir) }
+            printCopy?.delete()
+            printCopy = copy
+            val written = runCatching { shown.document.save(copy, closeAfter = false) {} }
+            written.onSuccess { printJobs.trySend(PrintJob.Document(name, Uri.fromFile(copy))) }.onFailure { message(R.string.print_failed) }
+        }
+    }
+
+    /** "contract.pdf" stays "contract.pdf": the picker offers it and the person renames it there. */
+    private fun pdfCopyName(name: String): String = name.takeIf { it.lowercase().endsWith(".pdf") } ?: "$name.pdf"
+
     private companion object {
         const val TEXT_MAX_BYTES = 4 shl 20
         const val PDF_MIN_ZOOM = 0.5f
         const val PDF_MAX_ZOOM = 4f
         const val SEARCH_DELAY_MILLIS = 250L
+        const val PDF_MIME = "application/pdf"
     }
 }

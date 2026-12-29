@@ -132,9 +132,14 @@ class FileAccess(private val context: Context) {
         runCatching {
             temp.outputStream().use { result.compress(compressFormats.getValue(output), JPEG_QUALITY, it) }
             exifFrom?.let { ExifKeeper.copy(resolver, it, temp, result.width, result.height) }
-            val stream = resolver.openOutputStream(target, "wt") ?: error("no output stream for $target")
-            stream.use { out -> temp.inputStream().use { it.copyTo(out) } }
+            writeFrom(temp, target)
         }.also { temp.delete() }.getOrThrow()
+    }
+
+    /** Replaces [target]'s content with [source]'s. */
+    fun writeFrom(source: File, target: Uri) {
+        val stream = resolver.openOutputStream(target, "wt") ?: error("no output stream for $target")
+        stream.use { out -> source.inputStream().use { it.copyTo(out) } }
     }
 
     fun openForPdf(uri: Uri) = resolver.openFileDescriptor(uri, "r") ?: error("no file descriptor for $uri")

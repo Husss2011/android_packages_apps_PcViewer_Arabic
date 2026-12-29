@@ -2,7 +2,7 @@ package org.lineageos.pcviewer.core
 
 enum class ViewerCommand {
     PREVIOUS, NEXT, ZOOM_IN, ZOOM_OUT, FIT, ROTATE_LEFT, ROTATE_RIGHT, OPEN, SAVE, PLAY_PAUSE, FIND, EDIT, PRINT,
-    RENAME, TRASH, CLOSE,
+    RENAME, TRASH, CLOSE, UNDO, COPY,
 }
 
 /** A key with its modifiers; [key] is the key's name ("Left", "Plus", "0"). */
@@ -27,7 +27,12 @@ object ViewerShortcuts {
         KeyChord("F2") to ViewerCommand.RENAME,
         KeyChord("Delete") to ViewerCommand.TRASH,
         KeyChord("Escape") to ViewerCommand.CLOSE,
+        KeyChord("Z", ctrl = true) to ViewerCommand.UNDO,
+        KeyChord("C", ctrl = true) to ViewerCommand.COPY,
     )
+
+    /** Commands a focused text field handles itself (its own undo and copy). */
+    val TEXT_FIELD_COMMANDS = setOf(ViewerCommand.UNDO, ViewerCommand.COPY)
 
     fun commandFor(chord: KeyChord): ViewerCommand? = COMMANDS[chord]
 }
