@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Select text": offline text recognition on pictures (TextSelection). -->
+<resources>
+    <string name="ocr_select_text">Select text</string>
+    <string name="ocr_reading">Reading text</string>
+    <string name="ocr_copy">Copy</string>
+    <string name="ocr_copy_all">Copy all text</string>
+    <string name="ocr_select_all">Select all</string>
+    <string name="ocr_close">Stop selecting text</string>
+    <string name="ocr_download">Download</string>
+    <string name="ocr_download_message">To select text in pictures, download the English and Portuguese language files (%1$d MB) once. After that it works without internet.</string>
+    <string name="ocr_downloading">Downloading language files</string>
+    <string name="ocr_download_failed">Could not download the language files. Check the connection and try again.</string>
+    <string name="ocr_failed">Could not read the text in this picture.</string>
+    <string name="ocr_no_text">No text was found in this picture.</string>
+    <string name="ocr_copied">Text copied.</string>
+    <string name="ocr_clip_label">Text from picture</string>
+    <string name="ocr_files_removed">Language files removed.</string>
+    <string name="ocr_remove_files">Remove language files</string>
+</resources>

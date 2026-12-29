@@ -23,6 +23,34 @@ java_test_host {
     },
 }
 
+// Text recognition for "Select text": Tesseract and Leptonica (external/tesseract, external/leptonica) linked
+// statically into one JNI library, NDK variant, kept inside the APK (use_embedded_native_libs) so the app is one
+// file. The language files are downloaded by the app when the person agrees (README, "Select text").
+cc_library_shared {
+    name: "libpcviewer_ocr_jni",
+    srcs: ["jni/ocr_jni.cpp"],
+    sdk_version: "current",
+    stl: "c++_static",
+    product_specific: true,
+    compile_multilib: "64",
+    static_libs: [
+        "libtesseract",
+        "libleptonica",
+    ],
+    shared_libs: [
+        "libjnigraphics",
+        "liblog",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fvisibility=hidden",
+    ],
+    cppflags: ["-fexceptions"],
+    rtti: true,
+}
+
 android_app {
     name: "PcViewer",
     srcs: ["src/**/*.kt"],
@@ -30,6 +58,9 @@ android_app {
     manifest: "AndroidManifest.xml",
     sdk_version: "current",
     product_specific: true,
+    jni_libs: ["libpcviewer_ocr_jni"],
+    use_embedded_native_libs: true,
+    compile_multilib: "64",
     static_libs: [
         "PcViewerCore",
         // Text decoding (encoding and line break detection) is shared with the text editor.

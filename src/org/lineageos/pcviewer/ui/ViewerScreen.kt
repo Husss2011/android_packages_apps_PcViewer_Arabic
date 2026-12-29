@@ -62,6 +62,7 @@ import org.lineageos.pcviewer.ViewerContent
 import org.lineageos.pcviewer.ViewerViewModel
 import org.lineageos.pcviewer.core.Gallery
 import org.lineageos.pcviewer.core.KeyChord
+import org.lineageos.pcviewer.core.ViewerCommand
 import org.lineageos.pcviewer.core.ViewerShortcuts
 
 private val OPEN_TYPES = arrayOf("image/*", "application/pdf", "text/plain", "audio/*", "video/*")
@@ -86,6 +87,9 @@ private fun print(context: Context, job: PrintJob) = when (job) {
     is PrintJob.Document -> Printing.printPdf(context, job.name, job.uri)
     is PrintJob.Lines -> Printing.printText(context, job.name, job.lines)
 }
+
+/** Shortcuts that only act while "Select text" is on. */
+private val TEXT_COMMANDS = setOf(ViewerCommand.COPY, ViewerCommand.SELECT_ALL)
 
 /** How long the bars stay after the last pointer move or key, when the content has the window to itself. */
 private const val CHROME_IDLE_MILLIS = 3000L
@@ -120,6 +124,8 @@ fun ViewerScreen(vm: ViewerViewModel) {
                     val chord = event.toChord() ?: return@onPreviewKeyEvent false
                     if (typing.value && isPlainKey(chord)) return@onPreviewKeyEvent false
                     val command = ViewerShortcuts.commandFor(chord) ?: return@onPreviewKeyEvent false
+                    // Copy and select all belong to text fields unless "Select text" is on.
+                    if (command in TEXT_COMMANDS && !vm.textSelection.isOn) return@onPreviewKeyEvent false
                     vm.run(command)
                     true
                 }
@@ -144,11 +150,12 @@ fun ViewerScreen(vm: ViewerViewModel) {
         }
     }
     ViewerDialogs(vm)
+    TextSelectionDialogs(vm.textSelection)
 }
 
 /** Images, PDFs and videos own the window: their bars fade out. Everything else keeps the bars. */
 private fun ViewerViewModel.isImmersive(): Boolean {
-    if (isEditing) return false
+    if (isEditing || textSelection.isOn) return false
     val shown = content
     return shown is ViewerContent.Image || shown is ViewerContent.Pdf || (shown is ViewerContent.Media && shown.isVideo)
 }
@@ -236,12 +243,15 @@ private fun ContentArea(vm: ViewerViewModel, actions: ScreenActions) {
     when (val content = vm.content) {
         ViewerContent.Welcome -> WelcomeState(actions.open)
         ViewerContent.Loading -> LoadingState()
-        is ViewerContent.Image -> PicturePane(
-            content.picture,
-            content.original,
-            vm.image,
-            ImageGestures(onViewport = vm::setViewport, onTransform = vm::updateImage),
-        )
+        is ViewerContent.Image -> {
+            PicturePane(
+                content.picture,
+                content.original,
+                vm.image,
+                ImageGestures(onViewport = vm::setViewport, onTransform = vm::updateImage),
+            )
+            TextSelectionLayer(vm.textSelection, vm.image, vm::updateImage)
+        }
         is ViewerContent.Pdf -> PdfPane(
             content.document,
             vm.pdfZoom,

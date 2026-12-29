@@ -9,7 +9,10 @@ LANGUAGES = ("values", "values-pt")
 
 
 def read_strings(folder):
-    return {e.get("name"): e.text or "" for e in ET.parse(RES / folder / "strings.xml").getroot() if e.tag == "string"}
+    # strings.xml and the files of single features (strings_ocr.xml).
+    return {e.get("name"): e.text or ""
+            for path in sorted((RES / folder).glob("strings*.xml"))
+            for e in ET.parse(path).getroot() if e.tag == "string"}
 
 
 class StringsTest(unittest.TestCase):
