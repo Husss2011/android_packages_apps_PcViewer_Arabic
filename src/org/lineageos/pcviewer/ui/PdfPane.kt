@@ -313,7 +313,7 @@ private fun previewBox(editor: PdfEditor, page: PixelSize, tool: PdfTool, drag: 
 private fun SignaturePreview(editor: PdfEditor, page: PixelSize, box: Box?) {
     val picture = editor.signature ?: return
     box ?: return
-    val image = remember(picture) { picture.bitmap.asImageBitmap() }
+    val image = remember(picture) { picture.preview.asImageBitmap() }
     Canvas(Modifier.fillMaxSize()) {
         val scale = size.width / page.width.coerceAtLeast(1)
         drawImage(
