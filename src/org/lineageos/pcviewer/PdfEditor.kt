@@ -40,9 +40,19 @@ sealed interface PdfDialog {
 
 data class SignatureField(val page: Int, val box: Box)
 
-/** A signature picture ready to be placed; [aspect] is its height over its width. */
+/**
+ * A signature picture ready to be placed; [aspect] is its height over its width. [bitmap] keeps unpremultiplied alpha
+ * for pdfium, and a Canvas refuses to draw that, so the screen draws [preview], the same pixels premultiplied.
+ */
 class SignaturePicture(val bitmap: Bitmap) {
     val aspect: Float get() = bitmap.height.toFloat() / bitmap.width.coerceAtLeast(1)
+
+    // getPixels gives unpremultiplied colours whatever the bitmap holds; createBitmap from colours premultiplies them.
+    val preview: Bitmap by lazy {
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        Bitmap.createBitmap(pixels, bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+    }
 }
 
 /** A removed mark, kept by the undo history so it can be put back. */
